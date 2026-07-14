@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌱 가상 식물 관리기</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <h1>🌱 가상 식물 관리기</h1>
+      <p class="subtitle">당신의 식물을 정성껏 돌봐주세요</p>
+    </header>
+
+    <!-- 식물 이름 짓기 화면 -->
+    <section id="naming-screen" class="card naming hidden">
+      <h2>새 식물을 심어요</h2>
+      <p>씨앗에 이름을 지어주세요.</p>
+      <div class="naming-row">
+        <input id="plant-name-input" type="text" maxlength="12" placeholder="예: 초록이" />
+        <button id="plant-seed-btn" class="btn btn-primary">씨앗 심기</button>
+      </div>
+    </section>
+
+    <!-- 메인 화면 -->
+    <section id="main-screen" class="hidden">
+      <div class="card plant-card">
+        <div class="plant-header">
+          <span id="plant-name" class="plant-name"></span>
+          <span id="plant-stage-label" class="stage-label"></span>
+        </div>
+
+        <div id="plant-view" class="plant-view">
+          <!-- SVG 식물이 여기에 렌더링됩니다 -->
+        </div>
+
+        <p id="plant-message" class="plant-message"></p>
+        <p id="plant-age" class="plant-age"></p>
+      </div>
+
+      <div class="card gauges">
+        <div class="gauge">
+          <div class="gauge-top"><span>💧 수분</span><span id="water-val"></span></div>
+          <div class="bar"><div id="water-bar" class="fill water"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-top"><span>☀️ 햇빛</span><span id="sun-val"></span></div>
+          <div class="bar"><div id="sun-bar" class="fill sun"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-top"><span>🌾 영양</span><span id="nutrient-val"></span></div>
+          <div class="bar"><div id="nutrient-bar" class="fill nutrient"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-top"><span>💚 건강</span><span id="health-val"></span></div>
+          <div class="bar"><div id="health-bar" class="fill health"></div></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="water-btn" class="btn action-btn">💧 물 주기</button>
+        <button id="sun-btn" class="btn action-btn">☀️ 햇빛 쬐기</button>
+        <button id="fertilize-btn" class="btn action-btn">🌾 비료 주기</button>
+        <button id="talk-btn" class="btn action-btn">💬 말 걸기</button>
+      </div>
+
+      <div class="footer-actions">
+        <button id="reset-btn" class="btn btn-danger">🪴 새로 심기</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
