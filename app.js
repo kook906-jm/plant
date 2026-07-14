@@ -1,12 +1,15 @@
 /* ==========================================================
  * 가상 식물 관리기
- * - 시작 화면에서 키울 식물 종류(상추/로즈마리/방울토마토/꽃)를 고릅니다.
+ * - 시작 화면에서 키울 식물 종류를 고릅니다 (6종).
  * - 물/햇빛/비료로 돌보면 성장 단계가 올라가고,
  *   다 자라면 고른 종류에 맞는 최종 모습이 나타납니다.
+ * - 여러 식물을 동시에 키울 수 있습니다 (탭으로 전환).
+ * - 날씨(맑음/흐림/비)와 계절, 낮/밤이 반영됩니다.
  * - 상태는 localStorage에 저장되어 새로고침해도 유지됩니다.
  * ========================================================== */
 
-const STORAGE_KEY = "virtual-plant-v1";
+const STORAGE_KEY = "virtual-plant-v2";
+const LEGACY_KEY = "virtual-plant-v1";
 
 // 성장 단계: 필요한 성장 포인트 (라벨은 종류별로 다름)
 const STAGES = [
@@ -26,9 +29,42 @@ const GROWTH_PER_HOUR = 4;
 // 실시간 틱 간격 (ms)
 const TICK_MS = 5000;
 
-let state = null;
+// db: 여러 식물을 담는 저장소
+let db = { plants: [], activeIdx: 0 };
 let tickTimer = null;
 let selectedSpecies = "lettuce";
+
+/* ---------- 날씨 / 계절 / 낮밤 ---------- */
+
+const WEATHERS = {
+  sunny:  { label: "맑음", emoji: "☀️", waterMul: 1.2, sunMul: 0.6 },
+  cloudy: { label: "흐림", emoji: "☁️", waterMul: 1.0, sunMul: 1.4 },
+  rainy:  { label: "비",   emoji: "🌧️", waterMul: 0.3, sunMul: 1.6 },
+};
+
+// 오늘 날짜로 결정되는 날씨 (하루 동안 유지)
+function todayWeatherKey() {
+  const d = new Date();
+  const seed = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const h = (seed * 2654435761) >>> 0;
+  const r = h % 10;
+  if (r < 5) return "sunny";
+  if (r < 8) return "cloudy";
+  return "rainy";
+}
+
+function currentSeason() {
+  const m = new Date().getMonth() + 1;
+  if (m >= 3 && m <= 5) return { label: "봄", emoji: "🌸" };
+  if (m >= 6 && m <= 8) return { label: "여름", emoji: "🌊" };
+  if (m >= 9 && m <= 11) return { label: "가을", emoji: "🍂" };
+  return { label: "겨울", emoji: "⛄" };
+}
+
+function isDaytime() {
+  const h = new Date().getHours();
+  return h >= 6 && h < 18;
+}
 
 /* ---------- 공용 SVG 파츠 ---------- */
 
@@ -79,6 +115,27 @@ function tomatoFruit(x, y, r, color = "#e53935") {
     <circle cx="${x - r * 0.35}" cy="${y - r * 0.35}" r="${r * 0.28}" fill="#ffffff" opacity="0.45"/>
     <path d="M${x - 4} ${y - r} Q${x} ${y - r - 6} ${x + 4} ${y - r}" stroke="#43a047" stroke-width="3" fill="none" stroke-linecap="round"/>
   `;
+}
+
+// 해바라기 꽃잎: (cx,cy) 둘레에 꽃잎을 회전 배치
+function sunflowerPetals(cx, cy, count, rx, ry, dist) {
+  let s = "";
+  for (let i = 0; i < count; i++) {
+    const a = (360 / count) * i;
+    s += `<ellipse cx="${cx}" cy="${cy - dist}" rx="${rx}" ry="${ry}" fill="#ffca28" transform="rotate(${a} ${cx} ${cy})"/>`;
+  }
+  return s;
+}
+
+// 선인장 가시
+function spines(cx, y1, y2, count) {
+  let s = "";
+  for (let i = 0; i < count; i++) {
+    const y = y1 + ((y2 - y1) / (count - 1)) * i;
+    s += `<line x1="${cx - 4}" y1="${y}" x2="${cx - 9}" y2="${y - 4}" stroke="#e8f5e9" stroke-width="1.5" stroke-linecap="round"/>`;
+    s += `<line x1="${cx + 4}" y1="${y}" x2="${cx + 9}" y2="${y - 4}" stroke="#e8f5e9" stroke-width="1.5" stroke-linecap="round"/>`;
+  }
+  return s;
 }
 
 /* ---------- 식물 종류 정의 ---------- */
@@ -191,6 +248,58 @@ const SPECIES = {
       </g>
     `,
   },
+
+  cactus: {
+    name: "선인장",
+    emoji: "🌵",
+    stageLabels: ["씨앗", "새싹", "잎줄기", "몸집 키우는 중", "꽃 핀 선인장"],
+    doneMessage: "🌵 가시 사이로 예쁜 꽃이 피었어요!",
+    mid: `
+      <rect x="90" y="150" width="20" height="47" rx="10" fill="#66bb6a"/>
+      <line x1="96" y1="158" x2="96" y2="190" stroke="#4caf50" stroke-width="2"/>
+      <line x1="104" y1="158" x2="104" y2="190" stroke="#4caf50" stroke-width="2"/>
+      ${spines(100, 160, 188, 3)}
+    `,
+    final: `
+      <rect x="88" y="115" width="24" height="82" rx="12" fill="#66bb6a"/>
+      <line x1="95" y1="125" x2="95" y2="190" stroke="#4caf50" stroke-width="2"/>
+      <line x1="105" y1="125" x2="105" y2="190" stroke="#4caf50" stroke-width="2"/>
+      <rect x="70" y="150" width="22" height="12" rx="6" fill="#66bb6a"/>
+      <rect x="64" y="126" width="14" height="36" rx="7" fill="#66bb6a"/>
+      <rect x="108" y="136" width="22" height="12" rx="6" fill="#66bb6a"/>
+      <rect x="122" y="114" width="14" height="34" rx="7" fill="#66bb6a"/>
+      ${spines(100, 125, 190, 5)}
+      ${spines(71, 132, 156, 2)}
+      ${spines(129, 120, 142, 2)}
+      <circle cx="96" cy="112" r="6" fill="#f06292"/>
+      <circle cx="104" cy="112" r="6" fill="#f06292"/>
+      <circle cx="100" cy="106" r="6" fill="#f48fb1"/>
+      <circle cx="100" cy="111" r="4" fill="#ffd54f"/>
+    `,
+  },
+
+  sunflower: {
+    name: "해바라기",
+    emoji: "🌻",
+    stageLabels: ["씨앗", "새싹", "잎줄기", "봉오리 맺는 중", "활짝 핀 해바라기"],
+    doneMessage: "🌻 해님을 닮은 해바라기가 활짝 피었어요!",
+    mid: `
+      <path d="M100 195 Q98 150 100 112" stroke="#558b2f" stroke-width="5" fill="none" stroke-linecap="round"/>
+      <path d="M100 168 Q74 160 68 140 Q94 148 100 164 Z" fill="#66bb6a"/>
+      <path d="M100 148 Q126 140 132 120 Q104 128 100 144 Z" fill="#81c784"/>
+      <ellipse cx="94" cy="104" rx="6" ry="10" fill="#ffca28" transform="rotate(-30 100 108)"/>
+      <ellipse cx="106" cy="104" rx="6" ry="10" fill="#ffca28" transform="rotate(30 100 108)"/>
+      <circle cx="100" cy="106" r="10" fill="#7cb342"/>
+    `,
+    final: `
+      <path d="M100 195 Q98 140 100 96" stroke="#558b2f" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M100 170 Q70 162 62 138 Q94 148 100 166 Z" fill="#66bb6a"/>
+      <path d="M100 145 Q130 137 138 114 Q106 124 100 141 Z" fill="#81c784"/>
+      ${sunflowerPetals(100, 68, 12, 7, 17, 25)}
+      <circle cx="100" cy="68" r="15" fill="#6d4c33"/>
+      <circle cx="100" cy="68" r="9" fill="#5d4037"/>
+    `,
+  },
 };
 
 /* ---------- 상태 관리 ---------- */
@@ -210,16 +319,25 @@ function newPlant(name, species) {
 }
 
 function save() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
 }
 
 function load() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const s = raw ? JSON.parse(raw) : null;
-    // 예전 버전 저장 데이터에는 species가 없음 → 꽃으로 취급
-    if (s && !s.species) s.species = "flower";
-    return s;
+    const raw2 = localStorage.getItem(STORAGE_KEY);
+    if (raw2) return JSON.parse(raw2);
+
+    // 예전 버전(식물 1개) 데이터 마이그레이션
+    const raw1 = localStorage.getItem(LEGACY_KEY);
+    if (raw1) {
+      const p = JSON.parse(raw1);
+      if (!p.species) p.species = "flower";
+      const migrated = { plants: [p], activeIdx: 0 };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+      localStorage.removeItem(LEGACY_KEY);
+      return migrated;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -229,41 +347,51 @@ function clamp(v, min = 0, max = 100) {
   return Math.max(min, Math.min(max, v));
 }
 
-function species() {
-  return SPECIES[state.species] || SPECIES.flower;
+function active() {
+  return db.plants[db.activeIdx];
+}
+
+function speciesOf(p) {
+  return SPECIES[p.species] || SPECIES.flower;
 }
 
 /* ---------- 시간 경과 시뮬레이션 ---------- */
 
-function applyElapsedTime() {
+function applyElapsed(p) {
   const now = Date.now();
-  const hours = (now - state.lastUpdate) / 3600000;
+  const hours = (now - p.lastUpdate) / 3600000;
   if (hours <= 0) return;
 
-  state.water = clamp(state.water - DECAY_PER_HOUR.water * hours);
-  state.sun = clamp(state.sun - DECAY_PER_HOUR.sun * hours);
-  state.nutrient = clamp(state.nutrient - DECAY_PER_HOUR.nutrient * hours);
+  // 날씨에 따라 감소 속도가 달라집니다 (비 오면 수분 유지, 흐리면 햇빛 부족)
+  const w = WEATHERS[todayWeatherKey()];
+  p.water = clamp(p.water - DECAY_PER_HOUR.water * w.waterMul * hours);
+  p.sun = clamp(p.sun - DECAY_PER_HOUR.sun * w.sunMul * hours);
+  p.nutrient = clamp(p.nutrient - DECAY_PER_HOUR.nutrient * hours);
 
   // 게이지 평균이 40 이상이면 성장, 부족한 게이지가 있으면 건강 감소
-  const avg = (state.water + state.sun + state.nutrient) / 3;
+  const avg = (p.water + p.sun + p.nutrient) / 3;
   if (avg >= 40) {
-    state.growth += GROWTH_PER_HOUR * hours * (avg / 100);
-    state.health = clamp(state.health + 2 * hours);
+    p.growth += GROWTH_PER_HOUR * hours * (avg / 100);
+    p.health = clamp(p.health + 2 * hours);
   }
 
-  const lowCount = [state.water, state.sun, state.nutrient].filter((v) => v < 20).length;
+  const lowCount = [p.water, p.sun, p.nutrient].filter((v) => v < 20).length;
   if (lowCount > 0) {
-    state.health = clamp(state.health - 4 * hours * lowCount);
+    p.health = clamp(p.health - 4 * hours * lowCount);
   }
 
-  state.lastUpdate = now;
+  p.lastUpdate = now;
+}
+
+function applyElapsedAll() {
+  db.plants.forEach(applyElapsed);
   save();
 }
 
-function currentStageIndex() {
+function stageIndexOf(p) {
   let idx = 0;
   STAGES.forEach((s, i) => {
-    if (state.growth >= s.minGrowth) idx = i;
+    if (p.growth >= s.minGrowth) idx = i;
   });
   return idx;
 }
@@ -295,12 +423,12 @@ const TALK_MESSAGES = [
   "조금만 기다려요, 곧 다 자랄 거예요!",
 ];
 
-function statusMessage() {
-  if (state.health < 30) return "😢 시들고 있어요... 돌봐주세요!";
-  if (state.water < 20) return "💧 목이 말라요...";
-  if (state.sun < 20) return "☀️ 햇빛이 그리워요...";
-  if (state.nutrient < 20) return "🌾 영양이 부족해요...";
-  if (currentStageIndex() === STAGES.length - 1) return species().doneMessage;
+function statusMessage(p) {
+  if (p.health < 30) return "😢 시들고 있어요... 돌봐주세요!";
+  if (p.water < 20) return "💧 목이 말라요...";
+  if (p.sun < 20) return "☀️ 햇빛이 그리워요...";
+  if (p.nutrient < 20) return "🌾 영양이 부족해요...";
+  if (stageIndexOf(p) === STAGES.length - 1) return speciesOf(p).doneMessage;
   return "기분이 좋아요! 무럭무럭 자라는 중 🌱";
 }
 
@@ -308,22 +436,34 @@ function statusMessage() {
 
 const $ = (id) => document.getElementById(id);
 
+function renderEnv() {
+  const w = WEATHERS[todayWeatherKey()];
+  const se = currentSeason();
+  const day = isDaytime();
+  $("env-bar").textContent = `${w.emoji} ${w.label} · ${se.emoji} ${se.label} · ${day ? "🌞 낮" : "🌙 밤"}`;
+  document.body.classList.toggle("night", !day);
+}
+
 function render() {
-  const stageIdx = currentStageIndex();
-  const sp = species();
+  const p = active();
+  if (!p) return;
 
-  $("plant-name").textContent = `${sp.emoji} ${state.name}`;
+  const stageIdx = stageIndexOf(p);
+  const sp = speciesOf(p);
+
+  renderEnv();
+  $("plant-name").textContent = `${sp.emoji} ${p.name}`;
   $("plant-stage-label").textContent = sp.stageLabels[stageIdx];
-  $("plant-view").innerHTML = plantSVG(stageIdx, state.species, { wilted: state.health < 30 });
-  $("plant-message").textContent = statusMessage();
+  $("plant-view").innerHTML = plantSVG(stageIdx, p.species, { wilted: p.health < 30 });
+  $("plant-message").textContent = statusMessage(p);
 
-  const days = Math.floor((Date.now() - state.bornAt) / 86400000);
-  $("plant-age").textContent = `심은 지 ${days}일째 · 성장 포인트 ${Math.floor(state.growth)}`;
+  const days = Math.floor((Date.now() - p.bornAt) / 86400000);
+  $("plant-age").textContent = `심은 지 ${days}일째 · 성장 포인트 ${Math.floor(p.growth)}`;
 
-  setGauge("water", state.water);
-  setGauge("sun", state.sun);
-  setGauge("nutrient", state.nutrient);
-  setGauge("health", state.health);
+  setGauge("water", p.water);
+  setGauge("sun", p.sun);
+  setGauge("nutrient", p.nutrient);
+  setGauge("health", p.health);
 }
 
 function setGauge(name, value) {
@@ -340,6 +480,34 @@ function wigglePlant() {
   // reflow로 애니메이션 재시작
   void svg.getBoundingClientRect();
   svg.classList.add("wiggle");
+}
+
+/* ---------- 식물 탭 (여러 식물) ---------- */
+
+function buildTabs() {
+  const tabs = $("plant-tabs");
+  tabs.innerHTML = "";
+
+  db.plants.forEach((p, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "plant-tab" + (i === db.activeIdx ? " active" : "");
+    btn.textContent = `${speciesOf(p).emoji} ${p.name}`;
+    btn.addEventListener("click", () => {
+      db.activeIdx = i;
+      save();
+      buildTabs();
+      render();
+    });
+    tabs.appendChild(btn);
+  });
+
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "plant-tab add";
+  add.textContent = "＋ 새 식물";
+  add.addEventListener("click", () => showNaming());
+  tabs.appendChild(add);
 }
 
 /* ---------- 식물 종류 선택 화면 ---------- */
@@ -369,19 +537,21 @@ function buildSpeciesGrid() {
 /* ---------- 행동 ---------- */
 
 function act(kind) {
-  applyElapsedTime();
+  const p = active();
+  if (!p) return;
+  applyElapsedAll();
 
   if (kind === "water") {
-    state.water = clamp(state.water + 25);
-    state.growth += 2;
+    p.water = clamp(p.water + 25);
+    p.growth += 2;
   } else if (kind === "sun") {
-    state.sun = clamp(state.sun + 25);
-    state.growth += 2;
+    p.sun = clamp(p.sun + 25);
+    p.growth += 2;
   } else if (kind === "fertilize") {
-    state.nutrient = clamp(state.nutrient + 25);
-    state.growth += 3;
+    p.nutrient = clamp(p.nutrient + 25);
+    p.growth += 3;
   } else if (kind === "talk") {
-    state.health = clamp(state.health + 3);
+    p.health = clamp(p.health + 3);
     const msg = TALK_MESSAGES[Math.floor(Math.random() * TALK_MESSAGES.length)];
     save();
     render();
@@ -401,6 +571,7 @@ function showNaming() {
   buildSpeciesGrid();
   $("naming-screen").classList.remove("hidden");
   $("main-screen").classList.add("hidden");
+  $("naming-cancel-btn").classList.toggle("hidden", db.plants.length === 0);
   $("plant-name-input").value = "";
   $("plant-name-input").focus();
 }
@@ -408,14 +579,15 @@ function showNaming() {
 function showMain() {
   $("naming-screen").classList.add("hidden");
   $("main-screen").classList.remove("hidden");
+  buildTabs();
   render();
 }
 
 function startTick() {
   if (tickTimer) clearInterval(tickTimer);
   tickTimer = setInterval(() => {
-    if (!state) return;
-    applyElapsedTime();
+    if (!db.plants.length) return;
+    applyElapsedAll();
     render();
   }, TICK_MS);
 }
@@ -425,14 +597,18 @@ function startTick() {
 function init() {
   $("plant-seed-btn").addEventListener("click", () => {
     const name = $("plant-name-input").value.trim() || SPECIES[selectedSpecies].name;
-    state = newPlant(name, selectedSpecies);
+    db.plants.push(newPlant(name, selectedSpecies));
+    db.activeIdx = db.plants.length - 1;
     save();
     showMain();
-    startTick();
   });
 
   $("plant-name-input").addEventListener("keydown", (e) => {
     if (e.key === "Enter") $("plant-seed-btn").click();
+  });
+
+  $("naming-cancel-btn").addEventListener("click", () => {
+    if (db.plants.length) showMain();
   });
 
   $("water-btn").addEventListener("click", () => act("water"));
@@ -441,22 +617,27 @@ function init() {
   $("talk-btn").addEventListener("click", () => act("talk"));
 
   $("reset-btn").addEventListener("click", () => {
-    if (confirm("정말 새 식물을 심을까요? 지금 식물은 사라져요.")) {
-      localStorage.removeItem(STORAGE_KEY);
-      state = null;
-      if (tickTimer) clearInterval(tickTimer);
-      showNaming();
+    const p = active();
+    if (!p) return;
+    if (confirm(`정말 "${p.name}"를 보내줄까요?`)) {
+      db.plants.splice(db.activeIdx, 1);
+      db.activeIdx = 0;
+      save();
+      if (db.plants.length) showMain();
+      else showNaming();
     }
   });
 
-  state = load();
-  if (state) {
-    applyElapsedTime();
+  const loaded = load();
+  if (loaded && loaded.plants && loaded.plants.length) {
+    db = loaded;
+    if (db.activeIdx >= db.plants.length) db.activeIdx = 0;
+    applyElapsedAll();
     showMain();
-    startTick();
   } else {
     showNaming();
   }
+  startTick();
 }
 
 init();

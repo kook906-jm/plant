@@ -79,7 +79,7 @@ body {
 /* 식물 종류 선택 그리드 */
 .species-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin-bottom: 18px;
 }
@@ -112,7 +112,7 @@ body {
 }
 
 .species-preview svg {
-  height: 76px;
+  height: 60px;
 }
 
 .species-hint {
@@ -270,6 +270,73 @@ body {
   background: transparent;
   color: var(--danger);
   font-size: 0.85rem;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-top: 10px;
+}
+
+/* ---- 식물 탭 (여러 식물) ---- */
+.plant-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-bottom: 14px;
+  padding: 2px;
+}
+
+.plant-tab {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.plant-tab.active {
+  border-color: var(--green);
+  background: #e8f5e9;
+}
+
+.plant-tab.add {
+  color: var(--green-dark);
+  border-style: dashed;
+  border-color: #a5d6a7;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---- 날씨/계절 정보 바 ---- */
+.env-bar {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+/* ---- 밤 모드 ---- */
+body.night {
+  background: #232d28;
+}
+
+body.night .header h1 {
+  color: #e8f5e9;
+}
+
+body.night .subtitle {
+  color: #9fb59f;
 }
 
 /* ---- 흔들림 애니메이션 ---- */

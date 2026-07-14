@@ -24,11 +24,17 @@
         <input id="plant-name-input" type="text" maxlength="12" placeholder="예: 초록이" />
         <button id="plant-seed-btn" class="btn btn-primary">씨앗 심기</button>
       </div>
+      <button id="naming-cancel-btn" class="btn btn-ghost hidden">← 돌아가기</button>
     </section>
 
     <!-- 메인 화면 -->
     <section id="main-screen" class="hidden">
+      <div id="plant-tabs" class="plant-tabs">
+        <!-- 식물 탭이 여기에 렌더링됩니다 -->
+      </div>
+
       <div class="card plant-card">
+        <div id="env-bar" class="env-bar"></div>
         <div class="plant-header">
           <span id="plant-name" class="plant-name"></span>
           <span id="plant-stage-label" class="stage-label"></span>
@@ -69,7 +75,7 @@
       </div>
 
       <div class="footer-actions">
-        <button id="reset-btn" class="btn btn-danger">🪴 새로 심기</button>
+        <button id="reset-btn" class="btn btn-danger">🪴 이 식물 보내주기</button>
       </div>
     </section>
   </main>
