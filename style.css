@@ -76,6 +76,51 @@ body {
   margin-bottom: 16px;
 }
 
+/* 식물 종류 선택 그리드 */
+.species-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.species-card {
+  background: #f4faf4;
+  border: 2px solid #d5e5d5;
+  border-radius: 12px;
+  padding: 12px 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.species-card:hover {
+  border-color: #a5d6a7;
+}
+
+.species-card.selected {
+  border-color: var(--green);
+  background: #e8f5e9;
+  box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.15);
+}
+
+.species-preview svg {
+  height: 76px;
+}
+
+.species-hint {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .naming-row {
   display: flex;
   gap: 8px;
